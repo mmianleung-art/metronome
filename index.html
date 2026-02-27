@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>极简节拍器</title>
+    <style>
+        :root {
+            --primary-color: #007AFF;
+            --bg-color: #f5f5f7;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+            --accent-color: #FF3B30;
+            --overlay-bg: rgba(0, 0, 0, 0.85);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            user-select: none;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+            position: relative;
+        }
+
+        /* 顶部显示区 */
+        .display-area {
+            margin-bottom: 30px;
+        }
+
+        .status-indicator {
+            font-size: 14px;
+            color: #888;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .beat-visualizer {
+            height: 100px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .beat-number {
+            font-size: 80px;
+            font-weight: bold;
+            color: var(--primary-color);
+            line-height: 1;
+            transition: transform 0.1s;
+        }
+
+        .beat-number.active {
+            transform: scale(1.2);
+        }
+
+        /* 控制区 */
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .control-group label {
+            font-size: 14px;
+            color: #666;
+            font-weight: 500;
+        }
+
+        /* BPM 控制 */
+        .bpm-input-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #bpm-input {
+            width: 80px;
+            text-align: center;
+            font-size: 24px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            padding: 5px;
+            font-weight: bold;
+        }
+
+        .adjust-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: none;
+            background-color: #eee;
+            font-size: 20px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .adjust-btn:active {
+            background-color: #ddd;
+        }
+
+        /* 拍数设置 */
+        .beats-input-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 10px; /* Match bpm-input-wrapper gap */
+            width: 100%;
+            justify-content: center;
+        }
+
+        #beats-input {
+            width: 80px;
+            text-align: center;
+            font-size: 24px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            padding: 5px;
+            font-weight: bold;
+        }
+
+        /* 音效模式切换 */
+        .toggle-wrapper {
+            display: flex;
+            background: #eee;
+            border-radius: 8px;
+            padding: 4px;
+        }
+
+        .mode-btn {
+            border: none;
+            background: transparent;
+            padding: 8px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            color: #666;
+            transition: all 0.2s;
+        }
+
+        .mode-btn.active {
+            background: #fff;
+            color: var(--primary-color);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        /* 播放控制按钮 */
+        .playback-controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .main-btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 30px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            flex: 2;
+            transition: transform 0.1s, background 0.2s;
+        }
+
+        .main-btn:active {
+            transform: scale(0.98);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 顶部显示区 -->
+        <div class="display-area">
+            <div class="status-indicator" id="status-display">已停止</div>
+            <div class="beat-visualizer">
+                <div id="beat-number" class="beat-number">1</div>
+            </div>
+        </div>
+
+        <!-- 核心控制区 -->
+        <div class="controls">
+            <!-- BPM 控制 -->
+            <div class="control-group bpm-control">
+                <label>速度 (BPM)</label>
+                <div class="bpm-input-wrapper">
+                    <button id="bpm-minus" class="adjust-btn">-</button>
+                    <input type="number" id="bpm-input" value="120" min="40" max="240">
+                    <button id="bpm-plus" class="adjust-btn">+</button>
+                </div>
+            </div>
+
+            <!-- 拍数设置 -->
+            <div class="control-group">
+                <label>每小节拍数</label>
+                <div class="beats-input-wrapper">
+                    <button id="beats-minus" class="adjust-btn">-</button>
+                    <input type="number" id="beats-input" value="4" min="1" max="9" readonly>
+                    <button id="beats-plus" class="adjust-btn">+</button>
+                </div>
+            </div>
+
+            <!-- 音效模式 -->
+            <div class="control-group">
+                <label>音效模式</label>
+                <div class="toggle-wrapper">
+                    <button id="mode-click" class="mode-btn active">节拍器</button>
+                    <button id="mode-voice" class="mode-btn">人声</button>
+                </div>
+            </div>
+
+            <!-- 音量 -->
+            <div class="control-group">
+                <label>音量</label>
+                <input type="range" id="volume-control" min="0" max="100" value="80">
+            </div>
+        </div>
+
+        <!-- 播放控制 -->
+        <div class="playback-controls">
+            <button id="btn-play-pause" class="main-btn">开始播放</button>
+        </div>
+    </div>
+
+    <script>
+        class Metronome {
+            constructor() {
+                this.audioContext = null;
+                this.isPlaying = false;
+                this.currentBeatInMeasure = 0; // 0-indexed internally
+                this.nextNoteTime = 0.0;
+                this.timerID = null;
+                this.lookahead = 25.0; // ms
+                this.scheduleAheadTime = 0.1; // s
+
+                // Configuration
+                this.bpm = 120;
+                this.beatsPerMeasure = 4;
+                this.mode = 'click'; // 'click' or 'voice'
+                this.volume = 0.8;
+
+                // UI Elements
+                this.ui = {
+                    playPauseBtn: document.getElementById('btn-play-pause'),
+                    bpmInput: document.getElementById('bpm-input'),
+                    bpmPlus: document.getElementById('bpm-plus'),
+                    bpmMinus: document.getElementById('bpm-minus'),
+                    beatsInput: document.getElementById('beats-input'),
+                    beatsPlus: document.getElementById('beats-plus'),
+                    beatsMinus: document.getElementById('beats-minus'),
+                    modeClick: document.getElementById('mode-click'),
+                    modeVoice: document.getElementById('mode-voice'),
+                    volumeControl: document.getElementById('volume-control'),
+                    beatNumber: document.getElementById('beat-number'),
+                    statusDisplay: document.getElementById('status-display')
+                };
+
+                this.initEventListeners();
+                
+                // Pre-init TTS voices
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.getVoices();
+                } else {
+                    console.warn('Speech Synthesis not supported');
+                }
+            }
+
+            initEventListeners() {
+                this.ui.playPauseBtn.addEventListener('click', () => this.togglePlay());
+
+                this.ui.bpmInput.addEventListener('change', (e) => this.setBpm(e.target.value));
+                this.ui.bpmPlus.addEventListener('click', () => this.adjustBpm(1));
+                this.ui.bpmMinus.addEventListener('click', () => this.adjustBpm(-1));
+
+                this.ui.beatsPlus.addEventListener('click', () => this.adjustBeats(1));
+                this.ui.beatsMinus.addEventListener('click', () => this.adjustBeats(-1));
+
+                this.ui.modeClick.addEventListener('click', () => this.setMode('click'));
+                this.ui.modeVoice.addEventListener('click', () => this.setMode('voice'));
+
+                this.ui.volumeControl.addEventListener('input', (e) => {
+                    this.volume = e.target.value / 100;
+                });
+            }
+
+            initAudioContext() {
+                if (!this.audioContext) {
+                    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (this.audioContext.state === 'suspended') {
+                    this.audioContext.resume();
+                }
+            }
+
+            setBpm(value) {
+                let bpm = parseInt(value);
+                if (isNaN(bpm)) bpm = 120;
+                if (bpm < 40) bpm = 40;
+                if (bpm > 240) bpm = 240;
+                this.bpm = bpm;
+                this.ui.bpmInput.value = bpm;
+            }
+
+            adjustBpm(delta) {
+                this.setBpm(this.bpm + delta);
+            }
+
+            setBeats(value) {
+                let beats = parseInt(value);
+                if (isNaN(beats)) beats = 4;
+                if (beats < 1) beats = 1;
+                if (beats > 9) beats = 9;
+                this.beatsPerMeasure = beats;
+                this.ui.beatsInput.value = beats;
+            }
+
+            adjustBeats(delta) {
+                this.setBeats(this.beatsPerMeasure + delta);
+            }
+
+            setMode(mode) {
+                this.mode = mode;
+                if (mode === 'click') {
+                    this.ui.modeClick.classList.add('active');
+                    this.ui.modeVoice.classList.remove('active');
+                } else {
+                    this.ui.modeClick.classList.remove('active');
+                    this.ui.modeVoice.classList.add('active');
+                }
+            }
+
+            togglePlay() {
+                if (this.isPlaying) {
+                    this.pause();
+                } else {
+                    this.start();
+                }
+            }
+
+            start() {
+                this.initAudioContext();
+                this.isPlaying = true;
+                // If starting from stopped state (or paused state which is now effectively same visual context)
+                // We might want to reset beat if it was stopped? 
+                // User said "再次点击时暂停播放，只停留在当前页面即可". 
+                // Usually Play/Pause implies resuming. 
+                // But for a metronome, if I pause, I usually want to resume on the beat?
+                // Let's just resume where we left off time-wise? No, metronome usually restarts the beat cycle or continues.
+                // Let's reset nextNoteTime to now.
+                this.nextNoteTime = this.audioContext.currentTime + 0.1;
+                
+                this.ui.playPauseBtn.textContent = "暂停";
+                this.ui.statusDisplay.textContent = "播放中";
+                this.scheduler();
+            }
+
+            pause() {
+                this.isPlaying = false;
+                window.clearTimeout(this.timerID);
+                this.ui.playPauseBtn.textContent = "播放"; // Changed from "继续" to "播放" for simplicity as requested "只保留一个‘播放’按钮"
+                this.ui.statusDisplay.textContent = "已暂停";
+            }
+
+            scheduler() {
+                while (this.nextNoteTime < this.audioContext.currentTime + this.scheduleAheadTime) {
+                    this.scheduleNote(this.currentBeatInMeasure, this.nextNoteTime);
+                    this.nextNote();
+                }
+                
+                if (this.isPlaying) {
+                    this.timerID = window.setTimeout(() => this.scheduler(), this.lookahead);
+                }
+            }
+
+            nextNote() {
+                const secondsPerBeat = 60.0 / this.bpm;
+                this.nextNoteTime += secondsPerBeat;
+                this.currentBeatInMeasure++;
+                if (this.currentBeatInMeasure >= this.beatsPerMeasure) {
+                    this.currentBeatInMeasure = 0;
+                }
+            }
+
+            scheduleNote(beatNumber, time) {
+                const drawTime = (time - this.audioContext.currentTime) * 1000;
+                setTimeout(() => {
+                    this.updateVisuals(beatNumber);
+                }, Math.max(0, drawTime));
+
+                if (this.mode === 'click') {
+                    this.playClick(beatNumber, time);
+                } else {
+                    this.playVoice(beatNumber, time);
+                }
+            }
+
+            updateVisuals(beatNumber) {
+                if (!this.isPlaying) return;
+                
+                const displayNum = beatNumber + 1;
+                this.ui.beatNumber.textContent = displayNum;
+                
+                this.ui.beatNumber.classList.remove('active');
+                void this.ui.beatNumber.offsetWidth; 
+                this.ui.beatNumber.classList.add('active');
+            }
+
+            playClick(beatNumber, time) {
+                const osc = this.audioContext.createOscillator();
+                const gainNode = this.audioContext.createGain();
+
+                osc.connect(gainNode);
+                gainNode.connect(this.audioContext.destination);
+
+                if (beatNumber === 0) {
+                    osc.frequency.value = 1000;
+                } else {
+                    osc.frequency.value = 800;
+                }
+
+                gainNode.gain.value = this.volume;
+                
+                osc.start(time);
+                osc.stop(time + 0.1);
+                
+                gainNode.gain.setValueAtTime(this.volume, time);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, time + 0.1);
+            }
+
+            playVoice(beatNumber, time) {
+                const delay = (time - this.audioContext.currentTime) * 1000;
+                
+                if (delay > 0) {
+                    setTimeout(() => this.speak(beatNumber), delay);
+                } else {
+                    this.speak(beatNumber);
+                }
+            }
+
+            speak(beatNumber) {
+                if (!('speechSynthesis' in window)) return;
+
+                if (window.speechSynthesis.speaking) {
+                    window.speechSynthesis.cancel();
+                }
+                
+                const count = (beatNumber % 4) + 1;
+                const text = ["", "一", "二", "三", "四"][count];
+
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 1.5; 
+                utterance.volume = this.volume;
+                utterance.lang = 'zh-CN';
+                
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        const metronome = new Metronome();
+    </script>
+</body>
+</html>
